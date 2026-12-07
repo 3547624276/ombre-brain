@@ -1911,25 +1911,29 @@ async def api_import_results(request):
 
 @mcp.custom_route("/api/import/review", methods=["POST"])
 async def api_import_review(request):
-    """Apply review decisions: mark buckets as important/noise/pinned."""
+    """Apply review decisions and report every failed or unknown action."""
     from starlette.responses import JSONResponse
     err = _require_auth(request)
-    if err: return err
+    if err:
+        return err
     try:
         body = await request.json()
     except Exception:
         return JSONResponse({"error": "Invalid JSON"}, status_code=400)
 
     decisions = body.get("decisions", [])
-    if not decisions:
+    if not isinstance(decisions, list) or not decisions:
         return JSONResponse({"error": "No decisions provided"}, status_code=400)
 
     applied = 0
     errors = 0
-    for d in decisions:
-        bid = d.get("bucket_id", "")
-        action = d.get("action", "")
+    error_details = []
+    for decision in decisions:
+        bid = decision.get("bucket_id", "") if isinstance(decision, dict) else ""
+        action = decision.get("action", "") if isinstance(decision, dict) else ""
         if not bid or not action:
+            errors += 1
+            error_details.append({"bucket_id": bid, "error": "Missing bucket_id or action"})
             continue
         try:
             if action == "important":
@@ -1940,14 +1944,22 @@ async def api_import_review(request):
                 await bucket_mgr.update(bid, resolved=True, importance=1)
             elif action == "delete":
                 file_path = bucket_mgr._find_bucket_file(bid)
-                if file_path:
-                    os.remove(file_path)
+                if not file_path:
+                    raise FileNotFoundError(f"Memory bucket not found: {bid}")
+                os.remove(file_path)
+            else:
+                raise ValueError(f"Unsupported review action: {action}")
             applied += 1
         except Exception as e:
             logger.warning(f"Review action failed for {bid}: {e}")
             errors += 1
+            error_details.append({"bucket_id": bid, "error": str(e)})
 
-    return JSONResponse({"applied": applied, "errors": errors})
+    return JSONResponse({
+        "applied": applied,
+        "errors": errors,
+        "error_details": error_details,
+    })
 
 
 # =============================================================
