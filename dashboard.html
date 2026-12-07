@@ -608,6 +608,7 @@
     <input type="text" id="search-input" placeholder="搜索记忆…" />
   </div>
   <button onclick="exportMemoryBackup()" title="导出全部记忆为 JSON" style="margin-left:12px;background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:20px;padding:6px 14px;font-size:12px;cursor:pointer;">导出记忆</button>
+  <button id="copy-memory-button" onclick="copyAllMemories()" title="复制全部记忆为可阅读文本" style="margin-left:8px;background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:20px;padding:6px 14px;font-size:12px;cursor:pointer;">复制全文</button>
   <button onclick="doLogout()" title="退出登录" style="margin-left:12px;background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:20px;padding:6px 14px;font-size:12px;cursor:pointer;">退出</button>
 </div>
 
@@ -1065,6 +1066,77 @@ async function exportMemoryBackup() {
   } finally {
     if (button) {
       setTimeout(() => { button.disabled = false; button.textContent = originalText; }, 1800);
+    }
+  }
+}
+
+ 
+async function copyAllMemories() {
+  const button = document.getElementById('copy-memory-button');
+  const originalText = button ? button.textContent : '复制全文';
+  if (button) { button.disabled = true; button.textContent = '整理中…'; }
+
+  try {
+    const resp = await authFetch('/api/backup');
+    if (!resp) return;
+    if (!resp.ok) {
+      let message = '读取记忆失败（HTTP ' + resp.status + '）';
+      try { const data = await resp.json(); message = data.error || message; } catch (_) {}
+      throw new Error(message);
+    }
+
+    const data = await resp.json();
+    if (data.format !== 'ombre-brain-backup' || !Array.isArray(data.buckets)) {
+      throw new Error('服务器返回的记忆格式不正确');
+    }
+
+    const sections = [
+      '# Ombre Brain 记忆全文',
+      '导出时间：' + (data.exported_at || new Date().toISOString()),
+      '记忆总数：' + data.buckets.length,
+      ''
+    ];
+
+    data.buckets.forEach(function(bucket, index) {
+      const metadata = bucket.metadata || {};
+      sections.push(
+        '============================================================',
+        '记忆 ' + (index + 1) + '：' + (metadata.name || bucket.id || '未命名'),
+        'ID：' + (bucket.id || ''),
+        '元数据：',
+        JSON.stringify(metadata, null, 2),
+        '',
+        '正文：',
+        bucket.content == null ? '' : String(bucket.content),
+        ''
+      );
+    });
+
+    const fullText = sections.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(fullText);
+    } else {
+      const textarea = document.createElement('textarea');
+      textarea.value = fullText;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      textarea.remove();
+      if (!copied) throw new Error('当前浏览器不支持自动复制，请尝试使用 HTTPS 或现代浏览器');
+    }
+
+    if (button) button.textContent = '已复制 ' + data.buckets.length + ' 条';
+  } catch (e) {
+    alert('复制失败：' + e.message);
+  } finally {
+    if (button) {
+      setTimeout(function() {
+        button.disabled = false;
+        button.textContent = originalText;
+      }, 1800);
     }
   }
 }
