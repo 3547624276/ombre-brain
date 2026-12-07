@@ -283,7 +283,6 @@
     max-height: 50vh;
     overflow-y: auto;
     margin-bottom: 16px;
-    -webkit-overflow-scrolling: touch;
     box-shadow: inset 3px 3px 6px var(--shadow-dark-subtle), inset -3px -3px 6px var(--shadow-light);
   }
   .detail-actions {
@@ -294,7 +293,8 @@
   }
   .detail-actions .detail-btn {
     min-width: 82px;
-    padding: 9px 20px;
+    min-height: 44px;
+    padding: 10px 20px;
     border-radius: 999px;
     font: inherit;
     font-size: 13px;
@@ -309,19 +309,21 @@
     background: var(--accent-glow);
     border: 1px solid transparent;
   }
-  .detail-actions .edit-btn:hover {
-    background: var(--accent);
-    color: var(--bg);
+  @media (hover: hover) and (pointer: fine) {
+    .detail-actions .edit-btn:hover {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    .detail-actions .delete-btn:hover {
+      color: #fff;
+      background: #b4534b;
+      border-color: #b4534b;
+    }
   }
   .detail-actions .delete-btn {
     color: #b4534b;
     background: transparent;
     border: 1px solid rgba(180, 83, 75, .38);
-  }
-  .detail-actions .delete-btn:hover {
-    color: #fff;
-    background: #b4534b;
-    border-color: #b4534b;
   }
   .detail-meta {
     display: grid;
@@ -345,7 +347,7 @@
   @media (max-width: 420px) {
     .detail-content { padding: 16px; max-height: 52vh; }
     .detail-meta { gap: 13px 10px; padding: 15px; }
-    .detail-actions .detail-btn { min-width: 78px; padding: 9px 18px; }
+    .detail-actions .detail-btn { min-width: 78px; min-height: 44px; padding: 10px 18px; }
   }
 
   .config-section {
@@ -1332,35 +1334,52 @@ async function showDetail(id) {
   panel.classList.add('open');
 
   try {
-    var res = await fetch(BASE + '/api/bucket/' + id);
+    var res = await fetch(BASE + '/api/bucket/' + encodeURIComponent(id));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     var b = await res.json();
     var meta = b.metadata || {};
+    var domains = Array.isArray(meta.domain) ? meta.domain : [];
+    var tags = Array.isArray(meta.tags) ? meta.tags : [];
+    var score = Number(b.score);
+    var valence = Number(meta.valence);
+    var arousal = Number(meta.arousal);
+    var modelValence = meta.model_valence == null ? null : Number(meta.model_valence);
+    var importance = meta.importance == null ? 5 : meta.importance;
+    var activationCount = meta.activation_count == null ? 1 : meta.activation_count;
+
     content.innerHTML =
       '<h2>' + esc(meta.name || id) + '</h2>' +
       '<div class="detail-content">' + esc(b.content) + '</div>' +
       '<div class="detail-actions">' +
-        '<button class="detail-btn edit-btn" onclick="editBucket(\'' + id + '\')">编辑</button>' +
-        '<button class="detail-btn delete-btn" onclick="deleteBucket(\'' + id + '\')">删除</button>' +
+        '<button type="button" class="detail-btn edit-btn">编辑</button>' +
+        '<button type="button" class="detail-btn delete-btn">删除</button>' +
       '</div>' +
       '<div class="detail-meta">' +
-        '<div class="field"><label>ID</label>' + id + '</div>' +
-        '<div class="field"><label>类型</label>' + (meta.type || 'dynamic') + '</div>' +
-        '<div class="field"><label>域</label>' + (meta.domain || []).join(', ') + '</div>' +
-        '<div class="field"><label>标签</label>' + (meta.tags || []).join(', ') + '</div>' +
-        '<div class="field"><label>事件效价</label>V' + (meta.valence || 0.5).toFixed(2) + '</div>' +
-        '<div class="field"><label>唤醒度</label>A' + (meta.arousal || 0.3).toFixed(2) + '</div>' +
-        '<div class="field"><label>模型视角</label>' + (meta.model_valence != null ? 'V' + meta.model_valence.toFixed(2) : '—') + '</div>' +
-        '<div class="field"><label>重要度</label>' + (meta.importance || 5) + '/10</div>' +
-        '<div class="field"><label>权重分</label>' + b.score.toFixed(4) + '</div>' +
-        '<div class="field"><label>激活次数</label>' + (meta.activation_count || 1) + '</div>' +
+        '<div class="field"><label>ID</label>' + esc(id) + '</div>' +
+        '<div class="field"><label>类型</label>' + esc(meta.type || 'dynamic') + '</div>' +
+        '<div class="field"><label>域</label>' + esc(domains.join(', ')) + '</div>' +
+        '<div class="field"><label>标签</label>' + esc(tags.join(', ')) + '</div>' +
+        '<div class="field"><label>事件效价</label>V' + (Number.isFinite(valence) ? valence : 0.5).toFixed(2) + '</div>' +
+        '<div class="field"><label>唤醒度</label>A' + (Number.isFinite(arousal) ? arousal : 0.3).toFixed(2) + '</div>' +
+        '<div class="field"><label>模型视角</label>' + (Number.isFinite(modelValence) ? 'V' + modelValence.toFixed(2) : '—') + '</div>' +
+        '<div class="field"><label>重要度</label>' + esc(importance) + '/10</div>' +
+        '<div class="field"><label>权重分</label>' + (Number.isFinite(score) ? score.toFixed(4) : '—') + '</div>' +
+        '<div class="field"><label>激活次数</label>' + esc(activationCount) + '</div>' +
         '<div class="field"><label>已解决</label>' + (meta.resolved ? '✓' : '—') + '</div>' +
         '<div class="field"><label>已消化</label>' + (meta.digested ? '✓' : '—') + '</div>' +
         '<div class="field"><label>钉选</label>' + (meta.pinned ? '✓' : '—') + '</div>' +
-        '<div class="field"><label>创建</label>' + (meta.created || '—') + '</div>' +
-        '<div class="field"><label>最后活跃</label>' + (meta.last_active || '—') + '</div>' +
+        '<div class="field"><label>创建</label>' + esc(meta.created || '—') + '</div>' +
+        '<div class="field"><label>最后活跃</label>' + esc(meta.last_active || '—') + '</div>' +
       '</div>';
+
+    content.querySelector('.edit-btn').addEventListener('click', function () { editBucket(id); });
+    content.querySelector('.delete-btn').addEventListener('click', function () { deleteBucket(id); });
   } catch (e) {
-    content.innerHTML = '<div class="loading">加载失败: ' + e.message + '</div>';
+    content.textContent = '';
+    var error = document.createElement('div');
+    error.className = 'loading';
+    error.textContent = '加载失败: ' + e.message;
+    content.appendChild(error);
   }
 }
 
@@ -1376,98 +1395,73 @@ async function deleteBucket(id) {
 }
 
 async function editBucket(id) {
+  try {
+    var response = await fetch(BASE + '/api/bucket/' + encodeURIComponent(id));
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    var b = await response.json();
+    var meta = b.metadata || {};
+    var content = document.getElementById('detail-content');
 
-  var b = await (await fetch(BASE + '/api/bucket/' + id)).json();
-  var meta = b.metadata || {};
+    content.innerHTML = `
+      <h2>编辑记忆</h2>
+      <div style="margin-bottom:12px;">
+        <label for="edit-name">标题</label><br>
+        <input id="edit-name" style="width:100%;padding:8px;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="edit-tags">标签</label><br>
+        <input id="edit-tags" style="width:100%;padding:8px;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="edit-domain">域</label><br>
+        <input id="edit-domain" style="width:100%;padding:8px;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="edit-valence">事件效价(V)</label><br>
+        <input id="edit-valence" type="number" step="0.01">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="edit-arousal">唤醒度(A)</label><br>
+        <input id="edit-arousal" type="number" step="0.01">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="edit-importance">重要度</label><br>
+        <input id="edit-importance" type="number">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label><input id="edit-resolved" type="checkbox"> 解决</label>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label><input id="edit-digested" type="checkbox"> 消化</label>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label><input id="edit-pinned" type="checkbox"> 钉选</label>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="edit-content">内容</label><br>
+        <textarea id="edit-content" style="width:100%;height:150px;padding:8px;"></textarea>
+      </div>
+      <button type="button" id="save-edit-button">保存修改</button>
+    `;
 
-  document.getElementById('detail-content').innerHTML = `
-    <h2>编辑记忆</h2>
-
-    <div style="margin-bottom:12px;">
-      <label>标题</label><br>
-      <input id="edit-name"
-             value="${meta.name || ''}"
-             style="width:100%;padding:8px;">
-    </div>
-
-    <div style="margin-bottom:12px;">
-      <label>标签</label><br>
-      <input id="edit-tags"
-             value="${(meta.tags || []).join(', ')}"
-             style="width:100%;padding:8px;">
-    </div>
-
-    <div style="margin-bottom:12px;">
-      <label>域</label><br>
-      <input id="edit-domain"
-             value="${(meta.domain || []).join(',')}"
-             style="width:100%;padding:8px;">
-    </div>
-
-    <div style="margin-bottom:12px;">
-      <label>事件效价(V)</label><br>
-      <input id="edit-valence"
-             type="number"
-             step="0.01"
-             value="${meta.valence || 0}">
-    </div>
-
-    <div style="margin-bottom:12px;">
-      <label>唤醒度(A)</label><br>
-      <input id="edit-arousal"
-             type="number"
-             step="0.01"
-             value="${meta.arousal || 0}">
-    </div>
-
-    <div style="margin-bottom:12px;">
-      <label>重要度</label><br>
-      <input id="edit-importance"
-             type="number"
-             value="${meta.importance}">
-    </div>
-    
-        <div style="margin-bottom:12px;">
-      <label>
-        <input id="edit-resolved"
-               type="checkbox"
-               ${meta.resolved ? 'checked' : ''}>
-        解决
-      </label>
-    </div>
-
-    <div style="margin-bottom:12px;">
-      <label>
-        <input id="edit-digested"
-               type="checkbox"
-               ${meta.digested ? 'checked' : ''}>
-        消化
-      </label>
-    </div>
-
-    <div style="margin-bottom:12px;">
-      <label>
-        <input id="edit-pinned"
-               type="checkbox"
-               ${meta.pinned ? 'checked' : ''}>
-        钉选
-      </label>
-    </div>
-    
-    <button onclick="saveBucket('${id}')">
-      保存修改
-    </button>
-
-    <div style="margin-bottom:12px;">
-      <label>内容</label><br>
-      <textarea id="edit-content"
-                style="width:100%;height:150px;padding:8px;">${b.content || ''}</textarea>
-    </div>
-
-  `;
+    content.querySelector('#edit-name').value = meta.name == null ? '' : String(meta.name);
+    content.querySelector('#edit-tags').value = Array.isArray(meta.tags) ? meta.tags.join(', ') : '';
+    content.querySelector('#edit-domain').value = Array.isArray(meta.domain) ? meta.domain.join(',') : '';
+    content.querySelector('#edit-valence').value = meta.valence == null ? 0 : meta.valence;
+    content.querySelector('#edit-arousal').value = meta.arousal == null ? 0 : meta.arousal;
+    content.querySelector('#edit-importance').value = meta.importance == null ? 5 : meta.importance;
+    content.querySelector('#edit-resolved').checked = !!meta.resolved;
+    content.querySelector('#edit-digested').checked = !!meta.digested;
+    content.querySelector('#edit-pinned').checked = !!meta.pinned;
+    content.querySelector('#edit-content').value = b.content == null ? '' : String(b.content);
+    content.querySelector('#save-edit-button').addEventListener('click', function () { saveBucket(id); });
+  } catch (e) {
+    alert('读取记忆失败：' + e.message);
+  }
 }
 
 async function saveBucket(id) {
+  try {
   
   const resolved =
     document.getElementById('edit-resolved').checked;
@@ -1483,7 +1477,7 @@ async function saveBucket(id) {
     type = 'permanent';
   }
 
-  await fetch(BASE + '/api/bucket/' + id, {
+  const response = await fetch(BASE + '/api/bucket/' + encodeURIComponent(id), {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json'
@@ -1530,9 +1524,17 @@ async function saveBucket(id) {
     })
   });
 
-  alert('保存成功');
+  if (!response.ok) {
+    let error = {};
+    try { error = await response.json(); } catch (e) {}
+    throw new Error(error.error || ('HTTP ' + response.status));
+  }
 
+  alert('保存成功');
   showDetail(id);
+  } catch (e) {
+    alert('保存失败：' + e.message);
+  }
 }
 
 function closeDetail() {
@@ -1960,27 +1962,43 @@ async function detectPatterns() {
 }
 
 async function reviewAction(bid, action) {
-  try {
-    await fetch(BASE + '/api/import/review', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ decisions: [{ bucket_id: bid, action }] })
-    });
-    // Remove card from UI
-    const card = document.getElementById('ir-' + bid);
-    if (card) card.style.display = 'none';
-  } catch(e) {}
+  const response = await fetch(BASE + '/api/import/review', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ decisions: [{ bucket_id: bid, action }] })
+  });
+  let result = {};
+  try { result = await response.json(); } catch (e) {}
+  if (!response.ok) {
+    throw new Error(result.error || ('HTTP ' + response.status));
+  }
+  if (result.errors > 0 || result.applied < 1) {
+    throw new Error(result.error || '服务器未能完成该操作');
+  }
+  const card = document.getElementById('ir-' + bid);
+  if (card) card.style.display = 'none';
+  return result;
 }
 
 async function batchReview(idsJson, action) {
   try {
     const ids = JSON.parse(idsJson);
-    await fetch(BASE + '/api/import/review', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
+    const response = await fetch(BASE + '/api/import/review', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
       body: JSON.stringify({ decisions: ids.map(id => ({ bucket_id: id, action })) })
     });
+    let result = {};
+    try { result = await response.json(); } catch (e) {}
+    if (!response.ok || result.errors > 0 || result.applied !== ids.length) {
+      throw new Error(result.error || ('批量操作未全部完成（' + (result.applied || 0) + '/' + ids.length + '）'));
+    }
     detectPatterns();
-  } catch(e) {}
+  } catch(e) {
+    alert('操作失败：' + e.message);
+  }
 }
+
 </script>
 </body>
 </html>
