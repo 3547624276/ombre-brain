@@ -271,32 +271,81 @@
     color: var(--accent);
     padding-right: 40px;
   }
-  .detail-meta {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-  .detail-meta .field { font-size: 12px; }
-  .detail-meta .field label {
-    color: var(--text-light);
-    display: block;
-    margin-bottom: 3px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
   .detail-content {
-    font-size: 13px;
-    line-height: 1.8;
+    font-size: 14px;
+    line-height: 1.9;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
     background: var(--surface);
     padding: 20px;
     border-radius: 16px;
     border: 1px solid var(--border);
     max-height: 50vh;
     overflow-y: auto;
+    margin-bottom: 16px;
+    -webkit-overflow-scrolling: touch;
     box-shadow: inset 3px 3px 6px var(--shadow-dark-subtle), inset -3px -3px 6px var(--shadow-light);
+  }
+  .detail-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 24px;
+  }
+  .detail-actions .detail-btn {
+    min-width: 82px;
+    padding: 9px 20px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+  }
+  .detail-actions .detail-btn:active { transform: scale(.97); }
+  .detail-actions .edit-btn {
+    color: var(--accent);
+    background: var(--accent-glow);
+    border: 1px solid transparent;
+  }
+  .detail-actions .edit-btn:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .detail-actions .delete-btn {
+    color: #b4534b;
+    background: transparent;
+    border: 1px solid rgba(180, 83, 75, .38);
+  }
+  .detail-actions .delete-btn:hover {
+    color: #fff;
+    background: #b4534b;
+    border-color: #b4534b;
+  }
+  .detail-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 16px;
+    padding: 18px;
+    margin-top: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+  .detail-meta .field { font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+  .detail-meta .field label {
+    color: var(--text-light);
+    display: block;
+    margin-bottom: 5px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  @media (max-width: 420px) {
+    .detail-content { padding: 16px; max-height: 52vh; }
+    .detail-meta { gap: 13px 10px; padding: 15px; }
+    .detail-actions .detail-btn { min-width: 78px; padding: 9px 18px; }
   }
 
   .config-section {
@@ -1288,6 +1337,11 @@ async function showDetail(id) {
     var meta = b.metadata || {};
     content.innerHTML =
       '<h2>' + esc(meta.name || id) + '</h2>' +
+      '<div class="detail-content">' + esc(b.content) + '</div>' +
+      '<div class="detail-actions">' +
+        '<button class="detail-btn edit-btn" onclick="editBucket(\'' + id + '\')">编辑</button>' +
+        '<button class="detail-btn delete-btn" onclick="deleteBucket(\'' + id + '\')">删除</button>' +
+      '</div>' +
       '<div class="detail-meta">' +
         '<div class="field"><label>ID</label>' + id + '</div>' +
         '<div class="field"><label>类型</label>' + (meta.type || 'dynamic') + '</div>' +
@@ -1304,19 +1358,7 @@ async function showDetail(id) {
         '<div class="field"><label>钉选</label>' + (meta.pinned ? '✓' : '—') + '</div>' +
         '<div class="field"><label>创建</label>' + (meta.created || '—') + '</div>' +
         '<div class="field"><label>最后活跃</label>' + (meta.last_active || '—') + '</div>' +
-      '</div>' +
-      
-      '<div style="margin:12px 0;display:flex;gap:8px;">' +
-
-      '<button onclick="editBucket(\'' + id + '\')" ' +
-      'style="padding:8px 16px;">编辑</button>' +
-
-      '<button onclick="deleteBucket(\'' + id + '\')" ' +
-      'style="padding:8px 16px;color:#b42318;border:1px solid #f04438;background:#fff;">删除</button>' +
-
-      '</div>' +
-
-      '<div class="detail-content">' + esc(b.content) + '</div>';
+      '</div>';
   } catch (e) {
     content.innerHTML = '<div class="loading">加载失败: ' + e.message + '</div>';
   }
